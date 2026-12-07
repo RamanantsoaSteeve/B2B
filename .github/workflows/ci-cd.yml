@@ -31,23 +31,23 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Java 25
+      - name: Setup Java 25 and Maven
         uses: actions/setup-java@v4
         with:
           java-version: '25'
           distribution: 'temurin'
-
-      - name: Setup Maven
-        uses: s4u/maven-action@v2
-        with:
-          maven-version: '3.9.9'
 
       - name: Run tests
         env:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/demo_test
           SPRING_DATASOURCE_USERNAME: test_user
           SPRING_DATASOURCE_PASSWORD: test_password
-        run: mvn test -B
+        run: |
+          if command -v mvn >/dev/null 2>&1; then
+            mvn test -B
+          else
+            ./mvnw test -B
+          fi
 
   build-and-push:
     needs: test
