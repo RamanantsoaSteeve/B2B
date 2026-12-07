@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ "main" ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -28,11 +32,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Java 25 and Maven
+      - name: Setup Java 25 and Maven cache
         uses: actions/setup-java@v4
         with:
           java-version: '25'
           distribution: 'temurin'
+          cache: 'maven'
 
       - name: Run tests
         env:
@@ -53,13 +58,12 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      IMAGE_NAME: ghcr.io/ramanantsoasteeve/demo
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-
-      - name: Set lowercase image name
-        run: echo "IMAGE_NAME=ghcr.io/${{ github.repository_owner }}/demo" | tr '[:upper:]' '[:lower:]' >> "$GITHUB_ENV"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -89,8 +93,11 @@ jobs:
         env:
           DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
-          if [ -n "$DEPLOY_HOOK" ]; then
-            curl -fsSL -X POST "$DEPLOY_HOOK"
-          else
-            echo "RENDER_DEPLOY_HOOK non défini, déploiement Render ignoré."
-          fi
+          case "$DEPLOY_HOOK" in
+            https://*)
+              curl --fail --silent --show-error --location -X POST "$DEPLOY_HOOK"
+              ;;
+            *)
+              echo "RENDER_DEPLOY_HOOK absent ou invalide, déploiement Render ignoré."
+              ;;
+          esac
