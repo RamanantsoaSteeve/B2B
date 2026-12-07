@@ -20,6 +20,8 @@ jobs:
           POSTGRES_DB: demo_test
           POSTGRES_USER: test_user
           POSTGRES_PASSWORD: test_password
+          JWT_SECRET: test-secret-key-at-least-32-characters-long-for-ci
+          APP_TOKEN_EXPIRATION_SECONDS: 3600
         ports:
           - 5432:5432
         options: >-
