@@ -1,0 +1,10 @@
+[
+  {
+    "name": "org.hibernate.persister.entity.JoinedSubclassEntityPersister",
+    "allDeclaredConstructors": true,
+    "allPublicConstructors": true,
+    "allDeclaredMethods": true,
+    "allPublicMethods": true,
+    "allDeclaredFields": true
+  }
+]
