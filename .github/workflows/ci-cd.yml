@@ -60,6 +60,20 @@ jobs:
     permissions:
       contents: read
       packages: write
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: demo_test
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       IMAGE_NAME: ghcr.io/ramanantsoasteeve/demo
 
@@ -69,6 +83,51 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Build local image for startup check
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ${{ env.IMAGE_NAME }}:smoke
+
+      - name: Smoke test native container startup
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://host.docker.internal:5432/demo_test
+          SPRING_DATASOURCE_USERNAME: test_user
+          SPRING_DATASOURCE_PASSWORD: test_password
+          JWT_SECRET: test-secret-key-at-least-32-characters-long-for-ci
+          APP_TOKEN_EXPIRATION_SECONDS: 3600
+        run: |
+          docker run -d --name demo-smoke \
+            --add-host=host.docker.internal:host-gateway \
+            -p 8080:8080 \
+            -e SPRING_DATASOURCE_URL \
+            -e SPRING_DATASOURCE_USERNAME \
+            -e SPRING_DATASOURCE_PASSWORD \
+            -e JWT_SECRET \
+            -e APP_TOKEN_EXPIRATION_SECONDS \
+            ${{ env.IMAGE_NAME }}:smoke
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/actuator/health >/dev/null 2>&1; then
+              echo "Conteneur natif démarré avec succès."
+              docker rm -f demo-smoke
+              exit 0
+            fi
+            if ! docker ps -q -f name=demo-smoke >/dev/null 2>&1; then
+              echo "Le conteneur natif s'est arrêté prématurément. Logs :"
+              docker logs demo-smoke || true
+              exit 1
+            fi
+            sleep 2
+          done
+
+          echo "Timeout au démarrage. Logs :"
+          docker logs demo-smoke || true
+          docker rm -f demo-smoke || true
+          exit 1
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
